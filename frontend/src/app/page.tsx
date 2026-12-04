@@ -3,10 +3,8 @@
 import { useEffect, useState } from "react";
 import { api, isApiConfigured, DashboardSummary, Prediction, WeatherData, NDWIAnalysis, SprayResult } from "@/lib/api";
 import { DEMO_LABEL, demoSummary, demoPrediction, demoWeather, demoNdwi, demoSpray } from "@/lib/demo";
-import dynamic from "next/dynamic";
-
-const RiskMap = dynamic(() => import("@/components/RiskMap"), { ssr: false });
-const ForecastChart = dynamic(() => import("@/components/ForecastChart"), { ssr: false });
+import RiskMap from "@/components/RiskMap";
+import ForecastChart from "@/components/ForecastChart";
 
 function RiskGauge({ score }: { score: number | null }) {
   if (score === null) return <div className="text-4xl font-bold text-slate-600">--</div>;
