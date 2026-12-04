@@ -1,8 +1,19 @@
 # MosquiSense AI
 
-**Production-ready mosquito outbreak prediction platform for Indian smart cities.**
+**Research-stage mosquito surveillance and outbreak-risk platform for Indian smart cities.**
 
 > ⚠️ **Research Integrity Notice:** This README distinguishes between **IMPLEMENTED** (working code in repository), **IN PROGRESS** (development ongoing), and **PROPOSED** (to be developed under ICMR First in the World Challenge 2026 funding). The "15-day outbreak prediction" claim is a **development target**, not a validated result. No field data, no trained models, and no performance results currently exist in this repository.
+
+## Live UI preview
+
+- **Vercel dashboard:** <https://mosqui-sense-chi.vercel.app>
+- **Repository:** <https://github.com/BEunique564/mosqui_sense.ai>
+
+The Vercel deployment is a **research interface preview**. The research API is not
+connected yet, so the dashboard renders clearly labelled synthetic demo data
+(`DEMO / SYNTHETIC - NOT A PREDICTION`). It does not claim live satellite, weather
+or field observations. Set `NEXT_PUBLIC_API_URL` after deploying the backend to
+switch to live mode.
 
 ---
 

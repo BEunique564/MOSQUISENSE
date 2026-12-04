@@ -12,6 +12,7 @@
 - Prediction output is explicitly labelled heuristic and not scientifically validated.
 - Research-grade target architecture and implementation backlog documented.
 - Automated backend tests: 6 passed using `PYTHONPATH=backend:. python -m pytest backend/tests -q`.
+- Vercel research UI preview deployed: <https://mosqui-sense-chi.vercel.app>. The API is not connected; the preview uses clearly labelled synthetic demo data and makes no live-data claim.
 
 ## Not yet complete
 

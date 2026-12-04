@@ -1,5 +1,7 @@
 # Vercel Deployment - UI Preview
 
+**Live preview:** <https://mosqui-sense-chi.vercel.app>
+
 This repository contains a Next.js 14 frontend in `frontend/`. Vercel can host that
 frontend today as a **research UI preview**. The FastAPI backend is a separate
 service and is not deployed by this configuration.
