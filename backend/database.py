@@ -153,7 +153,7 @@ def init_db():
 
 
 def seed_historical_weather(ward_id: int, days: int = 30):
-    """Seed realistic historical weather data for Sadar Cantt based on Lucknow monsoon patterns."""
+    """Seed synthetic demo weather data; never treat these rows as observations."""
     import random
     from datetime import timedelta
 
@@ -193,7 +193,7 @@ def seed_historical_weather(ward_id: int, days: int = 30):
         conn.execute("""
             INSERT INTO weather_history (ward_id, recorded_at, temperature, humidity, rainfall_mm,
                 wind_speed, pressure, weather_main, source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'openweathermap')
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synthetic_demo')
         """, (
             ward_id,
             dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -210,7 +210,7 @@ def seed_historical_weather(ward_id: int, days: int = 30):
 
 
 def seed_historical_satellite(ward_id: int, days: int = 30):
-    """Seed realistic NDWI / satellite data for Sadar Cantt."""
+    """Seed synthetic demo NDWI data; never treat these rows as satellite observations."""
     import random
     from datetime import timedelta
 
@@ -256,7 +256,7 @@ def seed_historical_satellite(ward_id: int, days: int = 30):
         conn.execute("""
             INSERT INTO satellite_data (ward_id, recorded_at, dataset, ndwi_mean,
                 ndwi_stagnant_pct, lst, ndvi_mean, water_persistence_index, source)
-            VALUES (?, ?, 'GSMaP_ISRO', ?, ?, ?, ?, ?, 'mosdac')
+            VALUES (?, ?, 'SYNTHETIC_DEMO', ?, ?, ?, ?, ?, 'synthetic_demo')
         """, (
             ward_id,
             dt.strftime("%Y-%m-%dT%H:%M:%SZ"),

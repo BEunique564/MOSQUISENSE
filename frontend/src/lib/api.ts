@@ -1,14 +1,30 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
+
+/** True when a backend URL has been provided at build time. */
+export const isApiConfigured = API_BASE.length > 0;
 
 async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  if (!API_BASE) {
+    throw new Error("Backend API is not configured (NEXT_PUBLIC_API_URL).");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
   const url = `${API_BASE}${endpoint}`;
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-  });
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+      },
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(error.detail || `API error: ${res.status}`);
@@ -56,6 +72,7 @@ export interface WeatherData {
   temperature?: number;
   humidity?: number;
   rainfall_mm?: number;
+  rain_1h?: number;
   wind_speed?: number;
   weather_main?: string;
   weather_desc?: string;

@@ -10,6 +10,25 @@ from datetime import datetime, timezone
 from typing import Optional
 
 
+def _timestamp_key(record: dict) -> tuple[int, str]:
+    """Return a stable chronological key; records without timestamps sort first."""
+    raw = record.get("recorded_at") or record.get("timestamp")
+    if not raw:
+        return (0, "")
+    try:
+        parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return (1, parsed.astimezone(timezone.utc).isoformat())
+    except (TypeError, ValueError):
+        return (0, str(raw))
+
+
+def _chronological(records: list[dict]) -> list[dict]:
+    """Sort source records oldest-to-newest before rolling-window calculations."""
+    return sorted(records, key=_timestamp_key)
+
+
 def rolling_sum(values: list[float], window: int) -> float:
     if not values:
         return 0.0
@@ -43,6 +62,10 @@ def build_ward_features(
     """
     if reference_date is None:
         reference_date = datetime.now(timezone.utc)
+
+    # SQL endpoints may return DESC rows. Normalize before every rolling calculation.
+    weather_history = _chronological(weather_history)
+    satellite_history = _chronological(satellite_history)
 
     # Extract time series
     temps = [w["temperature"] for w in weather_history if w.get("temperature") is not None]

@@ -2,11 +2,11 @@
 
 import { Prediction } from "@/lib/api";
 
-export default function ForecastChart({ prediction }: { prediction: Prediction | null }) {
+export default function ForecastChart({ prediction, demo = false }: { prediction: Prediction | null; demo?: boolean }) {
   if (!prediction || !prediction.horizon_15d || prediction.horizon_15d.length === 0) {
     return (
       <div className="rounded-lg border border-slate-800 bg-slate-900 p-6">
-        <h2 className="mb-4 text-lg font-medium text-slate-400">15-Day Outbreak Forecast</h2>
+        <h2 className="mb-4 text-lg font-medium text-slate-400">15-Day Outbreak Forecast {demo && <span className="ml-2 rounded bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">DEMO SERIES</span>}</h2>
         <div className="flex h-64 items-center justify-center rounded border border-dashed border-slate-700 text-slate-500 text-sm">
           Run prediction to see 15-day forecast chart
         </div>
@@ -45,7 +45,10 @@ export default function ForecastChart({ prediction }: { prediction: Prediction |
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-medium text-slate-400">15-Day Outbreak Forecast</h2>
+        <h2 className="text-lg font-medium text-slate-400">
+          15-Day Outbreak Forecast
+          {demo && <span className="ml-2 rounded bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">DEMO SERIES - NOT FORECAST</span>}
+        </h2>
         <div className="flex items-center gap-4 text-xs">
           <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-red-500"></span> Danger (60%)</span>
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: riskColor }}></span> Today: {(currentProb * 100).toFixed(1)}%</span>

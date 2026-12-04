@@ -38,11 +38,17 @@ from backend.services.citizen_service import submit_report, get_recent_reports, 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # This SQLite application has no complete authentication/RBAC layer.
+    # Prevent accidental exposure as a production service.
+    if os.getenv("APP_ENV", "development").lower() == "production":
+        raise RuntimeError(
+            "The standalone SQLite server is demo-only. Use the secured modular deployment after auth/RBAC is implemented."
+        )
     # Startup
     init_db()
     conn = get_connection()
     ward = conn.execute("SELECT id FROM wards WHERE ward_code = 'SC-001'").fetchone()
-    if ward:
+    if ward and os.getenv("MOSQUI_ALLOW_SYNTHETIC_SEED", "false").lower() == "true":
         seed_historical_weather(ward["id"])
         seed_historical_satellite(ward["id"])
     conn.close()
@@ -58,12 +64,18 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+_cors_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 
@@ -277,6 +289,9 @@ async def get_sadar_cantt_prediction():
     return {
         "ward_code": prediction.ward_code,
         "ward_name": "Sadar Cantt",
+        "prediction_status": "heuristic_demo_not_validated",
+        "decision_use": "research_only_not_for_public_health_action",
+        "warning": "This score is a heuristic prototype output, not a calibrated disease probability or validated forecast.",
         "risk_score": prediction.risk_score,
         "outbreak_probability": prediction.outbreak_probability,
         "breeding_risk": prediction.breeding_risk,

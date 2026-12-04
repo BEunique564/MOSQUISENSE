@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, DashboardSummary, Prediction, WeatherData, NDWIAnalysis, SprayResult } from "@/lib/api";
+import { api, isApiConfigured, DashboardSummary, Prediction, WeatherData, NDWIAnalysis, SprayResult } from "@/lib/api";
+import { DEMO_LABEL, demoSummary, demoPrediction, demoWeather, demoNdwi, demoSpray } from "@/lib/demo";
 import dynamic from "next/dynamic";
 
 const RiskMap = dynamic(() => import("@/components/RiskMap"), { ssr: false });
@@ -20,17 +21,27 @@ function RiskGauge({ score }: { score: number | null }) {
   );
 }
 
+const KPI_COLORS: Record<string, string> = {
+  emerald: "text-emerald-400",
+  yellow: "text-yellow-400",
+  orange: "text-orange-400",
+  blue: "text-blue-400",
+  purple: "text-purple-400",
+  teal: "text-teal-400",
+  red: "text-red-400",
+};
+
 function KPICard({ label, value, sub, color = "emerald" }: { label: string; value: string | number; sub?: string; color?: string }) {
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <p className="text-xs text-slate-500 uppercase tracking-wider">{label}</p>
-      <p className={`mt-1 text-2xl font-bold text-${color}-400`}>{value}</p>
+      <p className={`mt-1 text-2xl font-bold ${KPI_COLORS[color] || KPI_COLORS.emerald}`}>{value}</p>
       {sub && <p className="text-xs text-slate-600 mt-0.5">{sub}</p>}
     </div>
   );
 }
 
-function WeatherWidget({ weather }: { weather: WeatherData | null }) {
+function WeatherWidget({ weather, demo = false }: { weather: WeatherData | null; demo?: boolean }) {
   if (!weather || weather.status === "error") {
     return (
       <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
@@ -41,7 +52,7 @@ function WeatherWidget({ weather }: { weather: WeatherData | null }) {
   }
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
-      <h3 className="text-sm font-medium text-slate-400 mb-3">Live Weather — Sadar Cantt</h3>
+      <h3 className="text-sm font-medium text-slate-400 mb-3">{demo ? "Weather - demo snapshot" : "Live Weather - Sadar Cantt"}</h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <p className="text-xs text-slate-500">Temperature</p>
@@ -65,13 +76,15 @@ function WeatherWidget({ weather }: { weather: WeatherData | null }) {
   );
 }
 
-function NDWIWidget({ ndwi }: { ndwi: NDWIAnalysis | null }) {
+function NDWIWidget({ ndwi, demo = false }: { ndwi: NDWIAnalysis | null; demo?: boolean }) {
   if (!ndwi) return null;
   const a = ndwi.analysis;
   const riskColor = a.breeding_risk === "critical" ? "text-red-500" : a.breeding_risk === "high" ? "text-orange-500" : a.breeding_risk === "moderate" ? "text-yellow-500" : "text-emerald-500";
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
-      <h3 className="text-sm font-medium text-slate-400 mb-3">NDWI Water Analysis (MOSDAC/Sentinel-2)</h3>
+      <h3 className="text-sm font-medium text-slate-400 mb-3">
+        {demo ? "NDWI Water Analysis - demo snapshot" : "NDWI Water Analysis (MOSDAC/Sentinel-2)"}
+      </h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <p className="text-xs text-slate-500">Water Class</p>
@@ -98,14 +111,16 @@ function NDWIWidget({ ndwi }: { ndwi: NDWIAnalysis | null }) {
   );
 }
 
-function SprayWidget({ spray, onOptimize, loading }: { spray: SprayResult | null; onOptimize: () => void; loading: boolean }) {
+function SprayWidget({ spray, onOptimize, loading, demo = false }: { spray: SprayResult | null; onOptimize: () => void; loading: boolean; demo?: boolean }) {
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-slate-400">Spray Route Optimization (OR-Tools)</h3>
+        <h3 className="text-sm font-medium text-slate-400">
+          {demo ? "Spray Route Preview (demo)" : "Spray Route Optimization (OR-Tools)"}
+        </h3>
         <button onClick={onOptimize} disabled={loading}
           className="px-3 py-1 text-xs bg-emerald-600 hover:bg-emerald-500 rounded disabled:opacity-50">
-          {loading ? "Optimizing..." : "Optimize Routes"}
+          {loading ? "Optimizing..." : demo ? "Show Demo Routes" : "Optimize Routes"}
         </button>
       </div>
       {spray ? (
@@ -130,6 +145,7 @@ function SprayWidget({ spray, onOptimize, loading }: { spray: SprayResult | null
             </div>
           ))}
           <p className="text-xs text-slate-600 mt-2">Status: {spray.solver_status} | Vehicles: {spray.vehicles_used} | Time: ~{spray.estimated_time_hours}h</p>
+          {demo && <p className="text-xs text-amber-400 mt-2">Illustrative route only. Connect the research API for a real OR-Tools solve.</p>}
         </div>
       ) : (
         <p className="text-xs text-slate-600">Click optimize to generate fogging routes for Sadar Cantt hotspots</p>
@@ -138,12 +154,16 @@ function SprayWidget({ spray, onOptimize, loading }: { spray: SprayResult | null
   );
 }
 
-function CitizenWidget({ reportSubmitted }: { reportSubmitted: boolean }) {
+function CitizenWidget({ reportSubmitted, demoMode = false }: { reportSubmitted: boolean; demoMode?: boolean }) {
   const [form, setForm] = useState({ report_type: "mosquito", severity: 3, mosquito_density: 2 });
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
 
   const handleSubmit = async () => {
+    if (demoMode) {
+      setResult({ error: "Demo preview: connect the backend API to submit a report." });
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.submitReport({
@@ -161,6 +181,9 @@ function CitizenWidget({ reportSubmitted }: { reportSubmitted: boolean }) {
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <h3 className="text-sm font-medium text-slate-400 mb-3">Citizen Report (YOLOv11 Analysis)</h3>
+      {demoMode && (
+        <p className="text-xs text-amber-400 mb-2">Demo preview - report submission is disabled until the API is connected.</p>
+      )}
       <div className="space-y-2">
         <select value={form.report_type} onChange={e => setForm(f => ({ ...f, report_type: e.target.value }))}
           className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-sm text-white">
@@ -185,9 +208,9 @@ function CitizenWidget({ reportSubmitted }: { reportSubmitted: boolean }) {
             <p className="text-center text-xs text-orange-400">{form.mosquito_density}</p>
           </div>
         </div>
-        <button onClick={handleSubmit} disabled={submitting}
+        <button onClick={handleSubmit} disabled={submitting || demoMode}
           className="w-full py-1.5 bg-blue-600 hover:bg-blue-500 rounded text-sm disabled:opacity-50">
-          {submitting ? "Submitting..." : "Submit Report"}
+          {demoMode ? "Backend required for reports" : submitting ? "Submitting..." : "Submit Report"}
         </button>
         {result && (
           <div className={`text-xs p-2 rounded ${result.error ? "bg-red-900/30 text-red-400" : "bg-emerald-900/30 text-emerald-400"}`}>
@@ -209,8 +232,26 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [demoMode, setDemoMode] = useState(!isApiConfigured);
+
+  const applyDemoData = () => {
+    setSummary(demoSummary);
+    setPrediction(demoPrediction);
+    setWeather(demoWeather);
+    setNdwi(demoNdwi);
+    setDemoMode(true);
+  };
 
   const loadData = async () => {
+    // No API URL at build time: show the labelled UI preview immediately.
+    if (!isApiConfigured) {
+      applyDemoData();
+      setError(null);
+      setLastRefresh(new Date());
+      setLoading(false);
+      return;
+    }
+
     try {
       const [sum, pred, w, n] = await Promise.allSettled([
         api.getDashboard(),
@@ -218,14 +259,26 @@ export default function DashboardPage() {
         api.getWeather(),
         api.getNDWI(),
       ]);
+      let usedDemo = false;
+
       if (sum.status === "fulfilled") setSummary(sum.value);
+      else { setSummary(demoSummary); usedDemo = true; }
+
       if (pred.status === "fulfilled") setPrediction(pred.value);
+      else { setPrediction(demoPrediction); usedDemo = true; }
+
       if (w.status === "fulfilled") setWeather(w.value);
+      else { setWeather(demoWeather); usedDemo = true; }
+
       if (n.status === "fulfilled") setNdwi(n.value);
+      else { setNdwi(demoNdwi); usedDemo = true; }
+
+      setDemoMode(usedDemo);
+      setError(usedDemo ? "Backend API is unreachable. Showing clearly-labelled demo data." : null);
       setLastRefresh(new Date());
-      setError(null);
     } catch (e: any) {
-      setError(e.message);
+      applyDemoData();
+      setError(e?.message || "Backend API is unreachable.");
     }
     setLoading(false);
   };
@@ -237,12 +290,17 @@ export default function DashboardPage() {
   }, []);
 
   const handleOptimize = async () => {
+    if (demoMode || !isApiConfigured) {
+      setSpray(demoSpray);
+      return;
+    }
     setSprayLoading(true);
     try {
       const result = await api.optimizeSpray(2);
       setSpray(result);
     } catch (e: any) {
       console.error(e);
+      setSpray(demoSpray);
     }
     setSprayLoading(false);
   };
@@ -253,22 +311,37 @@ export default function DashboardPage() {
         <div className="text-center">
           <div className="text-4xl mb-4">🦟</div>
           <p className="text-emerald-400 text-lg font-medium">Loading MosquiSense AI...</p>
-          <p className="text-slate-500 text-sm mt-2">Fetching Sadar Cantt data</p>
+          <p className="text-slate-500 text-sm mt-2">Preparing the research dashboard</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-6">
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-6">
+      <div className="mx-auto max-w-7xl">
       <header className="mb-6 border-b border-slate-800 pb-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="text-sm uppercase tracking-widest text-emerald-400">Lucknow Municipal Corporation</p>
-            <h1 className="text-3xl font-bold text-white">MosquiSense AI Dashboard</h1>
-            <p className="mt-1 text-slate-400">Sadar Cantt Ward (SC-001) | 15-day outbreak prediction | Real-time MOSDAC satellite data</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs uppercase tracking-widest text-emerald-400">Research prototype &bull; Sadar Cantt, Lucknow</p>
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wider ${
+                demoMode
+                  ? "border-amber-700 bg-amber-950/60 text-amber-300"
+                  : "border-emerald-700 bg-emerald-950/60 text-emerald-300"
+              }`}>
+                {demoMode ? "DEMO PREVIEW" : "API CONNECTED"}
+              </span>
+            </div>
+            <h1 className="mt-1 text-3xl font-bold text-white">
+              MosquiSense <span className="text-emerald-400">AI</span> Dashboard
+            </h1>
+            <p className="mt-1 max-w-3xl text-sm text-slate-400">
+              Ward SC-001 &bull; municipal surveillance, field entomology and research views &bull; 15-day outbreak
+              forecasting is a development target, not a validated result
+            </p>
           </div>
-          <div className="text-right">
+          <div className="text-left lg:text-right">
             <p className="text-xs text-slate-500">Last refresh</p>
             <p className="text-xs text-slate-400">{lastRefresh.toLocaleTimeString()}</p>
             <p className="text-xs text-slate-600 mt-1">Auto-refresh: 60s</p>
@@ -276,20 +349,35 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {error && (
+      <div className="mb-4 rounded-lg border border-slate-700 bg-slate-900/80 p-3 text-xs leading-relaxed text-slate-300">
+        <strong className="text-slate-100">Research integrity notice:</strong> heuristic scores on this page are not
+        calibrated disease probabilities and must not be used for public-health action, spraying decisions or official
+        outbreak communication. Human verification and authorised stakeholder review are required.
+      </div>
+
+      {demoMode && (
+        <div className="mb-4 rounded-lg border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-200">
+          <strong>UI preview mode.</strong> The research API is not connected, so every value below is clearly-labelled
+          synthetic demo data ({DEMO_LABEL}). Nothing here is a live satellite observation, field measurement or model
+          prediction. Set <code className="rounded bg-amber-900/50 px-1">NEXT_PUBLIC_API_URL</code> after deploying the
+          backend to switch to live mode.
+        </div>
+      )}
+
+      {error && !demoMode && (
         <div className="mb-4 p-3 bg-red-900/30 border border-red-800 rounded text-red-400 text-sm">
-          API Error: {error} — Make sure backend is running on port 8000
+          API Error: {error}
         </div>
       )}
 
       {/* KPI Cards */}
       <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <KPICard label="Risk Index" value={summary?.kpi.risk_score !== null && summary?.kpi.risk_score !== undefined ? Math.round(summary.kpi.risk_score) : "--"} sub="0-100 scale" color={summary && summary.kpi.risk_score && summary.kpi.risk_score > 50 ? "red" : "emerald"} />
-        <KPICard label="Outbreak Prob" value={summary?.kpi.outbreak_probability !== null && summary?.kpi.outbreak_probability !== undefined ? `${(summary.kpi.outbreak_probability * 100).toFixed(1)}%` : "--"} sub="15-day forecast" color="yellow" />
+        <KPICard label="Risk Index" value={summary?.kpi.risk_score !== null && summary?.kpi.risk_score !== undefined ? Math.round(summary.kpi.risk_score) : "--"} sub={demoMode ? "demo value" : "heuristic 0-100"} color={summary && summary.kpi.risk_score && summary.kpi.risk_score > 50 ? "red" : "emerald"} />
+        <KPICard label="Outbreak Prob" value={summary?.kpi.outbreak_probability !== null && summary?.kpi.outbreak_probability !== undefined ? `${(summary.kpi.outbreak_probability * 100).toFixed(1)}%` : "--"} sub={demoMode ? "demo value" : "15-day target"} color="yellow" />
         <KPICard label="Active Hotspots" value={summary?.kpi.active_hotspots || 0} sub="Sadar Cantt area" color="orange" />
         <KPICard label="Citizen Reports" value={summary?.kpi.citizen_reports_total || 0} sub={`${summary?.kpi.mosquito_reports || 0} mosquito`} color="blue" />
         <KPICard label="Predictions" value={summary?.kpi.predictions_run || 0} sub="Historical runs" color="purple" />
-        <KPICard label="Model" value="v1.0" sub={summary?.kpi.model_version || "ensemble"} color="teal" />
+        <KPICard label="Model" value={demoMode ? "DEMO" : "v1.0"} sub={summary?.kpi.model_version || "ensemble"} color="teal" />
       </section>
 
       {/* Main Content Grid */}
@@ -297,23 +385,30 @@ export default function DashboardPage() {
         {/* Left Column — Map + Weather */}
         <div className="lg:col-span-2 space-y-6">
           <RiskMap />
-          <WeatherWidget weather={weather} />
-          <ForecastChart prediction={prediction} />
+          <WeatherWidget weather={weather} demo={demoMode} />
+          <ForecastChart prediction={prediction} demo={demoMode} />
         </div>
 
         {/* Right Column — NDWI, Spray, Citizen */}
         <div className="space-y-6">
-          <NDWIWidget ndwi={ndwi} />
-          <SprayWidget spray={spray} onOptimize={handleOptimize} loading={sprayLoading} />
-          <CitizenWidget reportSubmitted={false} />
+          <NDWIWidget ndwi={ndwi} demo={demoMode} />
+          <SprayWidget spray={spray} onOptimize={handleOptimize} loading={sprayLoading} demo={demoMode} />
+          <CitizenWidget reportSubmitted={false} demoMode={demoMode} />
         </div>
       </div>
 
       {/* Model Breakdown */}
       {prediction && (
         <section className="mt-6 rounded-lg border border-slate-800 bg-slate-900 p-4">
-          <h3 className="text-sm font-medium text-slate-400 mb-3">Ensemble Model Breakdown</h3>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-medium text-slate-400">Ensemble Model Breakdown</h3>
+            <span className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+              demoMode ? "bg-amber-900/50 text-amber-300" : "bg-slate-800 text-slate-400"
+            }`}>
+              {demoMode ? "DEMO VALUES - NOT MODEL OUTPUTS" : "HEURISTIC - NOT VALIDATED"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <div>
               <p className="text-xs text-slate-500">CatBoost (40%)</p>
               <p className="text-lg font-bold text-emerald-400">{(prediction.model_breakdown.catboost_probability * 100).toFixed(1)}%</p>
@@ -343,6 +438,21 @@ export default function DashboardPage() {
           </div>
         </section>
       )}
+
+      <footer className="mt-8 border-t border-slate-800 pt-4 pb-2 text-xs text-slate-500">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <p>
+            MosquiSense AI &bull; P0 stabilisation release &bull; Research use only &bull; Sadar Cantt pilot
+            boundaries and permissions pending
+          </p>
+          <div className="flex flex-wrap gap-4">
+            <a className="text-emerald-400 hover:underline" href="https://github.com/BEunique564/mosqui_sense.ai">GitHub repository</a>
+            <a className="text-emerald-400 hover:underline" href="https://github.com/BEunique564/mosqui_sense.ai/blob/main/docs/research/P0_STABILIZATION_AND_BACKLOG.md">Research backlog</a>
+            <a className="text-emerald-400 hover:underline" href="https://github.com/BEunique564/mosqui_sense.ai/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+          </div>
+        </div>
+      </footer>
+      </div>
     </main>
   );
 }

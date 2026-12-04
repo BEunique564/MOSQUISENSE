@@ -40,7 +40,7 @@ export default function RiskMap() {
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-slate-400">Risk Heatmap — Sadar Cantt, Lucknow</h3>
+        <h3 className="text-sm font-medium text-slate-400">Hotspot Layout (illustrative) — Sadar Cantt, Lucknow</h3>
         <div className="flex gap-3 text-xs">
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500"></span> Critical</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500"></span> High</span>
@@ -125,6 +125,10 @@ export default function RiskMap() {
           </text>
         </svg>
       </div>
+
+      <p className="mt-2 text-[11px] text-slate-600">
+        Static hotspot layout for interface review. It is not live risk data or a verified ward boundary.
+      </p>
 
       {selectedHotspot && (
         <div className="mt-3 p-3 bg-slate-800/50 rounded text-xs">

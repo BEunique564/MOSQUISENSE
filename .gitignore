@@ -51,6 +51,9 @@ redis_data/
 *.log
 logs/
 
+# Vercel
+.vercel/
+
 # Geo/raster (large files)
 *.tif
 *.tiff

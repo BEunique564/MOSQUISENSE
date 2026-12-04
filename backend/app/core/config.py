@@ -10,10 +10,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://mosquisense:mosquisense@localhost:5432/mosquisense"
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
-    jwt_secret_key: str = "change-me"
+    jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 30
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: str = "http://localhost:3000"
     mlflow_tracking_uri: str = "http://localhost:5000"
     mosdac_username: str = ""
     mosdac_password: str = ""

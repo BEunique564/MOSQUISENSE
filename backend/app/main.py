@@ -11,6 +11,8 @@ from app.core.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.environment.lower() == "production" and len(settings.jwt_secret_key) < 32:
+        raise RuntimeError("Production requires JWT_SECRET_KEY with at least 32 characters.")
     yield
 
 
@@ -23,12 +25,14 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+_cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 app.include_router(api_router, prefix="/v1")

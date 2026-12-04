@@ -140,7 +140,7 @@ def predict_outbreak(
     ward_code: str,
     features: dict,
 ) -> PredictionResult:
-    """Generate ensemble prediction for a ward."""
+    """Generate a heuristic demo score; this is not trained or scientifically validated."""
 
     catboost_prob = _catboost_probability(features)
     tft_prob = _tft_probability(features)
@@ -193,7 +193,7 @@ def predict_outbreak(
         risk_score=round(risk_score, 1),
         outbreak_probability=round(outbreak_probability, 4),
         horizon_15d=horizon,
-        model_version="ensemble-v1.0-catboost40-tft35-ndwi25",
+        model_version="heuristic-demo-not-validated",
         top_drivers=drivers[:5],
         catboost_prob=round(catboost_prob, 4),
         tft_prob=round(tft_prob, 4),

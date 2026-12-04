@@ -12,6 +12,7 @@ Water classification per Tiruchirappalli Sentinel-2 study:
 """
 
 import numpy as np
+from datetime import datetime, timezone
 from enum import Enum
 from dataclasses import dataclass
 
@@ -88,19 +89,49 @@ def analyze_ward_ndwi(ndwi_history: list[dict]) -> NDWIResult:
             breeding_risk="low",
         )
 
+    # Normalize DESC database results to chronological order before temporal analysis.
+    def timestamp_key(record: dict) -> tuple[int, str]:
+        raw = record.get("recorded_at") or record.get("timestamp")
+        if not raw:
+            return (0, "")
+        try:
+            parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return (1, parsed.astimezone(timezone.utc).isoformat())
+        except (TypeError, ValueError):
+            return (0, str(raw))
+
+    ndwi_history = sorted(ndwi_history, key=timestamp_key)
     ndwi_values = [d["ndwi_mean"] for d in ndwi_history]
     stagnant_pcts = [d.get("ndwi_stagnant_pct", 0) for d in ndwi_history]
 
     mean_ndwi = float(np.mean(ndwi_values))
     variance = float(np.var(ndwi_values))
 
-    # Count consecutive days with NDWI >= 0.2 (stagnant threshold)
-    persistence = 0
-    for ndwi in reversed(ndwi_values):
-        if ndwi >= 0.2:
-            persistence += 1
+    # Estimate elapsed calendar days across the latest uninterrupted positive run.
+    # Never equate the number of satellite observations with days.
+    qualifying = []
+    for record in reversed(ndwi_history):
+        value = record.get("ndwi_mean")
+        if value is not None and value >= 0.2:
+            qualifying.append(record)
         else:
             break
+    persistence = 0
+    if len(qualifying) >= 2:
+        first = qualifying[-1].get("recorded_at") or qualifying[-1].get("timestamp")
+        last = qualifying[0].get("recorded_at") or qualifying[0].get("timestamp")
+        try:
+            first_dt = datetime.fromisoformat(str(first).replace("Z", "+00:00"))
+            last_dt = datetime.fromisoformat(str(last).replace("Z", "+00:00"))
+            if first_dt.tzinfo is None:
+                first_dt = first_dt.replace(tzinfo=timezone.utc)
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            persistence = max(0, (last_dt - first_dt).days)
+        except (TypeError, ValueError):
+            persistence = 0
 
     avg_stagnant_pct = float(np.mean(stagnant_pcts))
 
